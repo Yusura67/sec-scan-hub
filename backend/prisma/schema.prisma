@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum ScanMode {
+  PASSIVE
+  ACTIVE
+}
+
+enum ScanStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum RiskLevel {
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum FindingStatus {
+  OPEN
+  FIXED
+  FALSE_POSITIVE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         Role     @default(VIEWER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  approvedTargets AllowedTarget[] @relation("ApprovedTargets")
+  scans           Scan[]          @relation("TriggeredScans")
+
+  @@map("users")
+}
+
+model AllowedTarget {
+  id           String   @id @default(uuid())
+  name         String
+  baseUrl      String   @unique @map("base_url")
+  description  String?
+  isActive     Boolean  @default(true) @map("is_active")
+  approvedById String?  @map("approved_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  approvedBy User?  @relation("ApprovedTargets", fields: [approvedById], references: [id], onDelete: SetNull)
+  scans      Scan[]
+
+  @@map("allowed_targets")
+}
+
+model Scan {
+  id            String     @id @default(uuid())
+  targetId      String     @map("target_id")
+  triggeredById String?    @map("triggered_by_id")
+  mode          ScanMode   @default(PASSIVE)
+  status        ScanStatus @default(PENDING)
+  progress      Int        @default(0)
+  zapSpiderId   String?    @map("zap_spider_id")
+  zapScanId     String?    @map("zap_scan_id")
+  errorMessage  String?    @map("error_message")
+  startedAt     DateTime?  @map("started_at")
+  finishedAt    DateTime?  @map("finished_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  target      AllowedTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  triggeredBy User?         @relation("TriggeredScans", fields: [triggeredById], references: [id], onDelete: SetNull)
+  findings    Finding[]
+
+  @@index([targetId])
+  @@index([status])
+  @@map("scans")
+}
+
+model Finding {
+  id            String        @id @default(uuid())
+  scanId        String        @map("scan_id")
+  pluginId      String        @map("plugin_id")
+  risk          RiskLevel
+  confidence    String?
+  title         String
+  titleTh       String?       @map("title_th")
+  url           String
+  method        String?
+  param         String?
+  evidence      String?
+  descriptionTh String?       @map("description_th")
+  solutionTh    String?       @map("solution_th")
+  status        FindingStatus @default(OPEN)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
+  @@index([risk])
+  @@index([status])
+  @@map("findings")
+}
