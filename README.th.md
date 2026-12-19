@@ -34,10 +34,53 @@ Web Portal สำหรับสแกนและสรุปรายงาน
 
 ---
 
+## เริ่มต้นใช้งาน (Getting Started)
+
+### สิ่งที่ต้องติดตั้งบนเครื่องที่รันระบบ
+- **Docker Desktop** (ใช้รัน PostgreSQL 16 และ OWASP ZAP ให้อัตโนมัติ ไม่ต้องติดตั้งแยกเอง)
+- **Node.js** (ใช้รัน Backend NestJS และ Frontend Next.js)
+
+### ติดตั้งครั้งแรกหลัง Clone
+```powershell
+# 1. ดาวน์โหลดโค้ด
+git clone https://github.com/Yusura67/sec-scan-hub.git
+cd sec-scan-hub
+
+# 2. สร้างไฟล์ .env จากแม่แบบ (แล้วเปิดแก้รหัสผ่าน/API Key ข้างใน)
+copy .env.example .env
+
+# 3. ติดตั้งไลบรารี
+npm --prefix backend install
+npm --prefix frontend install
+
+# 4. เปิด PostgreSQL + OWASP ZAP ใน Docker และสร้างตาราง Database
+npm run docker:up
+cd backend
+npx prisma migrate deploy
+npx prisma generate
+cd ..
+```
+
+### เปิดใช้งาน (ทุกครั้ง)
+เปิด Terminal 2 หน้าต่างที่โฟลเดอร์หลักของโปรเจกต์:
+```powershell
+# หน้าต่างที่ 1 — Backend API (http://localhost:4000/api)
+npm run dev:backend
+
+# หน้าต่างที่ 2 — Frontend Dashboard (http://localhost:3000)
+npm run dev:frontend
+```
+
+> [!TIP]
+> หากต้องการทดสอบสแกนเว็บที่รันอยู่บนเครื่องตัวเองผ่าน OWASP ZAP ใน Docker ให้เพิ่มเป้าหมายเป็น `http://host.docker.internal:<port>` แทน `http://localhost:<port>`
+
+---
+
 ## สถานะโปรเจกต์ (Project Status)
 
-**กำลังพัฒนา (Initial Setup)**  
-อยู่ในขั้นตอนวางโครงสร้างโปรเจกต์และสถาปัตยกรรมเริ่มต้น
+**กำลังพัฒนา (MVP Core พร้อมใช้งานเบื้องต้น)**
+- เสร็จแล้ว: Target Allowlist (`targets` + กัน SSRF), OWASP ZAP API Client & แปลผลภาษาไทย (`zap`), ระบบสั่งสแกน & API รายงานแบบ Pagination (`scans`), และหน้า Dashboard (`frontend`)
+- แผนถัดไป: ระบบยืนยันตัวตน & RBAC (`auth`) สำหรับใช้งานร่วมกันในองค์กร และปุ่ม Export รายงาน (CSV / HTML)
 
 ---
 

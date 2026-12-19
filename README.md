@@ -34,10 +34,53 @@ All components run **self-hosted** within your organization's local machine or p
 
 ---
 
+## Getting Started
+
+### Prerequisites
+- **Docker Desktop** (runs PostgreSQL 16 and OWASP ZAP automatically)
+- **Node.js** (runs NestJS backend and Next.js frontend)
+
+### First-Time Setup
+```powershell
+# 1. Clone the repository
+git clone https://github.com/Yusura67/sec-scan-hub.git
+cd sec-scan-hub
+
+# 2. Create local environment file and update secrets
+copy .env.example .env
+
+# 3. Install dependencies
+npm --prefix backend install
+npm --prefix frontend install
+
+# 4. Start PostgreSQL & OWASP ZAP in Docker and apply DB migrations
+npm run docker:up
+cd backend
+npx prisma migrate deploy
+npx prisma generate
+cd ..
+```
+
+### Running Locally
+Open two terminals at the project root:
+```powershell
+# Terminal 1 — Backend API (http://localhost:4000/api)
+npm run dev:backend
+
+# Terminal 2 — Frontend Dashboard (http://localhost:3000)
+npm run dev:frontend
+```
+
+> [!TIP]
+> When scanning a web app running on your host machine from Dockerized OWASP ZAP, register `http://host.docker.internal:<port>` in the Target Allowlist instead of `http://localhost:<port>`.
+
+---
+
 ## Project Status
 
-**In Development (Initial Setup)**  
-Currently setting up the repository structure and core architecture.
+**In Development (MVP Core Ready)**
+- Implemented: Target Allowlist (`targets` with SSRF validation), OWASP ZAP API client & Thai alert mapper (`zap`), Scan orchestration & paginated findings API (`scans`), and Next.js Dashboard UI.
+- Planned: Authentication & RBAC (`auth`) for multi-user organizational deployment, and report export (CSV / HTML).
 
 ---
 
