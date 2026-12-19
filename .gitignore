@@ -8,8 +8,8 @@ allowlist.json
 config.local.*
 
 # Local OWASP ZAP binary/portable folder (do not commit large binaries)
-zap/
-tools/zap/
+/zap/
+/tools/zap/
 
 # Scan reports & local databases
 reports/
