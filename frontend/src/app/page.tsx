@@ -1,68 +1,153 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useCallback, useEffect, useState } from 'react';
+import { Navbar } from '@/components/Navbar';
+import { FindingsReport } from '@/features/findings/FindingsReport';
+import { ScansList } from '@/features/scans/ScansList';
+import { StartScanCard } from '@/features/scans/StartScanCard';
+import { TargetsPanel } from '@/features/targets/TargetsPanel';
+import { api } from '@/lib/api';
+import type { AllowedTarget, ScanRecord, ZapHealth } from '@/lib/types';
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'targets'>(
+    'dashboard',
+  );
+  const [targets, setTargets] = useState<AllowedTarget[]>([]);
+  const [scans, setScans] = useState<ScanRecord[]>([]);
+  const [selectedScan, setSelectedScan] = useState<ScanRecord | null>(null);
+  const [zapHealth, setZapHealth] = useState<ZapHealth | null>(null);
+  const [zapError, setZapError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+
+  const loadZapHealth = useCallback(async () => {
+    try {
+      const health = await api.getZapHealth();
+      setZapHealth(health);
+      setZapError(null);
+    } catch (err) {
+      setZapHealth(null);
+      setZapError(err instanceof Error ? err.message : 'เชื่อมต่อ ZAP ไม่ได้');
+    }
+  }, []);
+
+  const loadTargets = useCallback(async () => {
+    try {
+      const list = await api.listTargets();
+      setTargets(list);
+      setApiError(null);
+    } catch (err) {
+      setApiError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถเชื่อมต่อ Backend API (localhost:4000) ได้',
+      );
+    }
+  }, []);
+
+  const loadScans = useCallback(async () => {
+    try {
+      const res = await api.listScans(1, 20);
+      setScans(res.items);
+      setSelectedScan((current) => {
+        if (!current) return null;
+        return res.items.find((s) => s.id === current.id) ?? current;
+      });
+    } catch {
+      // Handled by loadTargets error banner
+    }
+  }, []);
+
+  const handleSelectScan = useCallback(async (scanId: string) => {
+    try {
+      const detail = await api.getScan(scanId);
+      setSelectedScan(detail);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'โหลดข้อมูลสแกนไม่สำเร็จ');
+    }
+  }, []);
+
+  const handleSyncScan = useCallback(async (scanId: string) => {
+    setSyncingId(scanId);
+    try {
+      const updated = await api.syncScan(scanId);
+      setScans((prev) => prev.map((s) => (s.id === scanId ? updated : s)));
+      setSelectedScan((current) =>
+        current?.id === scanId ? updated : current,
+      );
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'ซิงก์สถานะไม่สำเร็จ');
+    } finally {
+      setSyncingId(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadZapHealth();
+    void loadTargets();
+    void loadScans();
+  }, [loadZapHealth, loadTargets, loadScans]);
+
+  // Auto-poll running scans every 4 seconds
+  useEffect(() => {
+    const running = scans.filter((s) => s.status === 'RUNNING');
+    if (running.length === 0) return;
+
+    const timer = setInterval(() => {
+      for (const scan of running) {
+        void handleSyncScan(scan.id);
+      }
+    }, 4000);
+
+    return () => clearInterval(timer);
+  }, [scans, handleSyncScan]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <div className="flex min-h-screen flex-col">
+      <Navbar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        zapHealth={zapHealth}
+        zapError={zapError}
+      />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6">
+        {apiError && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            {apiError}
+          </div>
+        )}
+
+        {activeTab === 'targets' ? (
+          <TargetsPanel targets={targets} onRefresh={loadTargets} />
+        ) : (
+          <div className="space-y-6">
+            <StartScanCard
+              targets={targets}
+              onGoToTargets={() => setActiveTab('targets')}
+              onScanStarted={async (scan) => {
+                await loadScans();
+                await handleSelectScan(scan.id);
+              }}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                <ScansList
+                  scans={scans}
+                  selectedScanId={selectedScan?.id ?? null}
+                  onSelect={(id) => void handleSelectScan(id)}
+                  onSync={handleSyncScan}
+                  syncingId={syncingId}
+                />
+              </div>
+              <div className="lg:col-span-7">
+                <FindingsReport scan={selectedScan} />
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
